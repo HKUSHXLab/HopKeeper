@@ -1,13 +1,10 @@
 # HopKeeper
 
-HopKeeper builds features for a relational prediction table. A feature lives on one table. Two operators move it along a foreign-key edge, directed from the child table to the parent table:
+Following motivations in [Xu et al. (2026)](https://arxiv.org/abs/2602.13697), we formulate feature generation as simple message passing on a suitable parameter-free graph neural network (GNN) (or meta-path GNN) specified separately column-by-column along with associated PF-FK relations. Features so-obtained are concatenated in a manner reminiscent of the [JKNet GNN architecture](https://arxiv.org/pdf/1806.03536).  Notable aspects of this revised implementation are as follows:
 
-- **Direct** copies a feature from the parent onto the child. The hop increases by 1. The nest does not.
-- **Agg** aggregates a feature from the child onto the parent. The hop increases by 1 and the nest increases by 1.
-
-Each pass reads only features from the previous hop, so a feature created in that pass is not expanded until the next hop. Foreign keys are sorted before planning, so declaration order does not change the feature set. Only features that land on the prediction table are returned.
-
-`agg_hop` is the hop budget. `max_nest` is the cap on stacked aggregators (default 2). Direct steps do not spend nest.
+1. The generated representations are order-invariant, which facilitates reproducibility and increases robustness across different integration settings or environments.
+2. A complete set of features is generated that includes all composite paths involving both aggregations and direct passage.   While the total cardinality may end up being larger relative to the original FeatureTools, the constituent features can be reduced with more transparent/systematic rules as necessary.  For example, we explicitly remove duplicate features that may be generated within overlapping meta-paths of different lengths (without breaking traversal invariance).  And for non-redundant cases, we can optionally subsample features at higher hops within each member of a commonly-used TFM ensemble (otherwise, as a default many TFMs uniformly sample across all columns). We also remark that the cost of this process is negligible, since arbitration of any such rules need only be conducted at the cheap descriptor level, not when FastDFS subsequently materializes the actual features themselves.
+3. The traversal budget (`max_hop`) is defined as the maximum number of hops over PK-FK pairs allowed from the root/target table to any other table serving as RDB context.  This makes it clear from the RDB schema which tables will be reached.
 
 ## Install
 
