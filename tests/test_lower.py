@@ -1,0 +1,85 @@
+"""Lowering a plan produces one named feature object per expression."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from hopkeeper.ft_types import AggregationFeature, DirectFeature, IdentityFeature
+
+from hopkeeper.directed_plan import plan_directed
+from hopkeeper.lower import entityset_from_frames, lower_planned
+from hopkeeper.schema import SchemaBundle, TableSchema
+from tests.test_directed_planner import make_bundle
+
+
+def _frames():
+    return {
+        "users": pd.DataFrame(
+            {"uid": ["u1", "u2"], "age": [20.0, 30.0], "country": ["US", "UK"]}
+        ),
+        "products": pd.DataFrame(
+            {"pid": ["p1", "p2"], "price": [1.5, 2.5], "brand": ["A", "B"]}
+        ),
+        "orders": pd.DataFrame(
+            {
+                "oid": ["o1", "o2", "o3"],
+                "uid": ["u1", "u1", "u2"],
+                "pid": ["p1", "p2", "p1"],
+                "qty": [1.0, 2.0, 3.0],
+                "channel": ["web", "app", "web"],
+            }
+        ),
+    }
+
+
+def test_every_planned_feature_lowers():
+    b = make_bundle()
+    planned = plan_directed(b, agg_hop=2, max_nest=2)
+    es = entityset_from_frames(b, _frames())
+    pairs = lower_planned(es, planned)
+    assert len(pairs) == len(planned)
+
+
+def test_lowered_features_have_names_and_depth():
+    b = make_bundle()
+    planned = plan_directed(b, agg_hop=2, max_nest=2)
+    es = entityset_from_frames(b, _frames())
+    pairs = lower_planned(es, planned)
+    for _p, f in pairs:
+        assert isinstance(f, (IdentityFeature, DirectFeature, AggregationFeature))
+        assert f.get_name()
+        assert isinstance(f.get_depth(), int)
+
+
+def test_lowered_names_match_the_plan():
+    b = make_bundle()
+    # Include count: FT names COUNT(child), not COUNT(child.pkey).
+    planned = plan_directed(
+        b, agg_hop=2, max_nest=2, aggregators=("max", "min", "count", "mode")
+    )
+    es = entityset_from_frames(b, _frames())
+    pairs = lower_planned(es, planned)
+    mismatches = []
+    for p, f in pairs:
+        if p.name != f.get_name():
+            mismatches.append((p.name, f.get_name()))
+    assert mismatches == [], mismatches[:10]
+    assert any("COUNT(" in p.name for p, _ in pairs)
+    assert any(p.name.endswith("COUNT(orders)") for p, _ in pairs)
+
+
+def test_self_foreign_key_is_not_planned():
+    tables = {
+        "__target__": TableSchema("__target__", {"date": "datetime"}),
+        "users": TableSchema(
+            "users",
+            {"uid": "id", "age": "numeric", "parent_uid": "id"},
+            pkey="uid",
+            fkeys={"parent_uid": "users"},  # self-FK
+        ),
+    }
+    b = SchemaBundle(tables=tables, entity_table="users", entity_pk="uid")
+    # should not recurse forever
+    planned = plan_directed(b, agg_hop=3, max_nest=2)
+    assert len(planned) >= 1
+    assert all(p.hops <= 3 for p in planned)

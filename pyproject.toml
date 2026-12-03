@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hopkeeper"
+version = "0.1.0"
+description = "Hop-synchronous Direct and Agg features for relational tables"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas>=2.2,<3",
+    "duckdb",
+]
+
+[project.optional-dependencies]
+relbench = ["relbench"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["hopkeeper*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "slow: needs a local RelBench database",
+]
