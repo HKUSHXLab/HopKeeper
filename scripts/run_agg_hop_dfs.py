@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan + execute order-invariant agg_hop features via fastdfs dfs2sql."""
+"""Plan + execute order-invariant agg_hop features via fastdfs rf2sql."""
 
 from __future__ import annotations
 

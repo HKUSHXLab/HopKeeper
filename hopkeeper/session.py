@@ -36,11 +36,11 @@ class AggHopSession:
         period_outer_aggs: tuple[str, ...] | None = None,
     ):
         from fastdfs.dfs.base_engine import DFSConfig, get_dfs_engine
-        from fastdfs.dfs.dfs2sql_engine import DFS2SQLEngine
+        from fastdfs.dfs.rf2sql_engine import RF2SQLEngine
 
         if config is None:
             config = DFSConfig(
-                engine="dfs2sql",
+                engine="rf2sql",
                 use_cutoff_time=bool(cutoff_time_column),
                 max_depth=agg_hop,
             )
@@ -56,7 +56,7 @@ class AggHopSession:
         self._periods = tuple(periods)
         self._period_outer_aggs = period_outer_aggs
         self._config = config
-        self._engine: DFS2SQLEngine = get_dfs_engine("dfs2sql", config)  # type: ignore[assignment]
+        self._engine: RF2SQLEngine = get_dfs_engine("rf2sql", config)  # type: ignore[assignment]
 
         self._builder = None
         self._finalizer = None
@@ -225,7 +225,7 @@ class AggHopSession:
 
     def _plan_and_ingest(self, target_df_for_engine: pd.DataFrame) -> None:
         from fastdfs.dfs.base_engine import dfs_feature_renames
-        from fastdfs.dfs.dfs2sql_engine import release_duckdb
+        from fastdfs.dfs.rf2sql_engine import release_duckdb
 
         bundle, planned, features, hop_by_name = plan_features_for_rdb(
             self._rdb,

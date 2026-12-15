@@ -1,4 +1,4 @@
-"""Feature objects that FastDFS ``dfs2sql`` walks.
+"""Feature objects that FastDFS ``rf2sql`` walks.
 
 Taken from Featuretools 1.31, narrowed to the objects HopKeeper builds:
 
@@ -11,8 +11,8 @@ Taken from Featuretools 1.31, narrowed to the objects HopKeeper builds:
   and ``Count.generate_name`` which omits the column (``COUNT(child[fk])``)
 
 Names match Featuretools for one base feature, no ``where`` clause, no
-``use_previous``, and default primitive arguments. FastDFS on the ``hopkeeper``
-branch reads these objects instead of importing Featuretools for this path.
+``use_previous``, and default primitive arguments. FastDFS ``rf2sql`` reads
+these objects and does not import Featuretools on the HopKeeper path.
 """
 
 from __future__ import annotations
