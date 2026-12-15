@@ -53,7 +53,7 @@ def test_lowered_features_have_names_and_depth():
 
 def test_lowered_names_match_the_plan():
     b = make_bundle()
-    # Include count: FT names COUNT(child), not COUNT(child.pkey).
+    # Count names the child through its foreign key and omits the index column.
     planned = plan_directed(
         b, agg_hop=2, max_nest=2, aggregators=("max", "min", "count", "mode")
     )
@@ -65,7 +65,7 @@ def test_lowered_names_match_the_plan():
             mismatches.append((p.name, f.get_name()))
     assert mismatches == [], mismatches[:10]
     assert any("COUNT(" in p.name for p, _ in pairs)
-    assert any(p.name.endswith("COUNT(orders)") for p, _ in pairs)
+    assert any(p.name.endswith("COUNT(orders[uid])") for p, _ in pairs)
 
 
 def test_self_foreign_key_is_not_planned():
@@ -83,3 +83,45 @@ def test_self_foreign_key_is_not_planned():
     planned = plan_directed(b, agg_hop=3, max_nest=2)
     assert len(planned) >= 1
     assert all(p.hops <= 3 for p in planned)
+
+
+def test_two_foreign_keys_lower_to_distinct_names():
+    tables = {
+        "__target__": TableSchema("__target__", {"date": "datetime"}),
+        "posts": TableSchema(
+            "posts",
+            {"Id": "id", "Score": "numeric"},
+            pkey="Id",
+        ),
+        "postLinks": TableSchema(
+            "postLinks",
+            {
+                "Id": "id",
+                "PostId": "id",
+                "RelatedPostId": "id",
+                "LinkTypeId": "numeric",
+            },
+            pkey="Id",
+            fkeys={"PostId": "posts", "RelatedPostId": "posts"},
+        ),
+    }
+    bundle = SchemaBundle(tables=tables, entity_table="posts", entity_pk="Id")
+    frames = {
+        "posts": pd.DataFrame({"Id": ["p1", "p2"], "Score": [1.0, 2.0]}),
+        "postLinks": pd.DataFrame(
+            {
+                "Id": ["l1", "l2"],
+                "PostId": ["p1", "p2"],
+                "RelatedPostId": ["p2", "p1"],
+                "LinkTypeId": [1.0, 3.0],
+            }
+        ),
+    }
+    planned = plan_directed(
+        bundle, agg_hop=2, max_nest=1, aggregators=("max", "count")
+    )
+    pairs = lower_planned(entityset_from_frames(bundle, frames), planned)
+    lowered = {f.get_name() for _p, f in pairs}
+    assert "posts[Id].MAX(postLinks[PostId].LinkTypeId)" in lowered
+    assert "posts[Id].MAX(postLinks[RelatedPostId].LinkTypeId)" in lowered
+    assert all(p.name == f.get_name() for p, f in pairs)

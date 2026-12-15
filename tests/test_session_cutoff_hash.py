@@ -13,11 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 from fastdfs.api import create_rdb
 from fastdfs.dfs.base_engine import DFSConfig
-from fastdfs.dfs.dfs2sql_engine import DFS2SQLEngine
+from fastdfs.dfs.rf2sql_engine import RF2SQLEngine
 
 from hopkeeper.execute import plan_features_for_rdb
 from hopkeeper.session import AggHopSession
-from tests.test_execute_dfs2sql import _synth_rdb_and_target
+from tests.test_execute_rf2sql import _synth_rdb_and_target
 
 
 def test_plan_names_do_not_depend_on_hash_seed():
@@ -68,11 +68,11 @@ def _sql_texts_for_cutoff(*, include_cutoff_time: bool, use_cutoff: bool):
     target = target.copy()
     target["date"] = pd.to_datetime(target["date"])
     config = DFSConfig(
-        engine="dfs2sql",
+        engine="rf2sql",
         use_cutoff_time=use_cutoff,
         include_cutoff_time=include_cutoff_time,
         max_depth=2,
-        dfs2sql_merge_queries=False,
+        rf2sql_merge_queries=False,
     )
     _b, _p, feats, _hops = plan_features_for_rdb(
         rdb,
@@ -83,9 +83,9 @@ def _sql_texts_for_cutoff(*, include_cutoff_time: bool, use_cutoff: bool):
         max_nest=1,
     )
     # keep one agg feature for readable SQL
-    feats = [f for f in feats if "MAX(orders.qty)" in f.get_name()]
-    assert feats, "expected MAX(orders.qty) feature"
-    engine = DFS2SQLEngine(config)
+    feats = [f for f in feats if "MAX(orders[uid].qty)" in f.get_name()]
+    assert feats, "expected MAX(orders[uid].qty) feature"
+    engine = RF2SQLEngine(config)
     tdf = target.copy()
     tdf.insert(0, "__target_index__", range(len(tdf)))
     builder, path = engine.open_builder(config)
@@ -99,7 +99,7 @@ def _sql_texts_for_cutoff(*, include_cutoff_time: bool, use_cutoff: bool):
         )
         return [s.sql() if hasattr(s, "sql") else str(s) for s in sqls]
     finally:
-        from fastdfs.dfs.dfs2sql_engine import release_duckdb
+        from fastdfs.dfs.rf2sql_engine import release_duckdb
 
         release_duckdb(builder.db, path if config.engine_path is None else None)
 

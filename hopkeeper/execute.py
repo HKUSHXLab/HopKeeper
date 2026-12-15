@@ -1,4 +1,4 @@
-"""Execute agg_hop plans with FastDFS dfs2sql."""
+"""Execute agg_hop plans with FastDFS rf2sql."""
 
 from __future__ import annotations
 
@@ -86,12 +86,12 @@ def plan_features_for_rdb(
     periods: tuple[str, ...] = DEFAULT_PERIODS,
     period_outer_aggs: tuple[str, ...] | None = None,
 ) -> tuple[SchemaBundle, list[PlannedFeature], list[Any], dict[str, int]]:
-    """Plan IR and lower non-period features to Featuretools.
+    """Plan IR and lower non-period features for FastDFS ``rf2sql``.
 
     PeriodAgg (and Direct-wrapped PeriodAgg) stay in ``planned`` but are not
     lowered; the session computes them via hierarchical DuckDB SQL.
 
-    Also returns ``hop_by_name``: FT ``get_name()`` / IR name → IR hop distance.
+    Also returns ``hop_by_name``: ``get_name()`` / IR name → IR hop distance.
     """
     bundle = bundle_from_rdb(
         rdb,
@@ -140,16 +140,16 @@ def compute_agg_hop_matrix(
     cutoff_time_column: Optional[str] = None,
     config: Any = None,
 ) -> tuple[pd.DataFrame, list[PlannedFeature]]:
-    """Plan at ``agg_hop`` and compute the matrix with FastDFS dfs2sql.
+    """Plan at ``agg_hop`` and compute the matrix with FastDFS rf2sql.
 
     Returns the feature matrix (target columns included) and the plan.
     """
     from fastdfs.dfs.base_engine import DFSConfig, coerce_target_key_types
-    from fastdfs.dfs.dfs2sql_engine import DFS2SQLEngine
+    from fastdfs.dfs.rf2sql_engine import RF2SQLEngine
 
     if config is None:
         config = DFSConfig(
-            engine="dfs2sql",
+            engine="rf2sql",
             use_cutoff_time=bool(cutoff_time_column),
             max_depth=agg_hop,
         )
@@ -169,7 +169,7 @@ def compute_agg_hop_matrix(
         aggregators=aggregators,
     )
 
-    engine = DFS2SQLEngine(config)
+    engine = RF2SQLEngine(config)
     # Mirror DFSEngine.compute_features prep for index column
     original_index = target.index
     target = target.copy()

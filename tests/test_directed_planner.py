@@ -86,7 +86,7 @@ def test_nest_accounting():
 
     nest1 = Direct(edge_tu, Agg("max", edge_ou, qty))
     assert expr_nests(nest1) == 1
-    assert feature_name(nest1) == "users.MAX(orders.qty)"
+    assert feature_name(nest1) == "users[uid].MAX(orders[uid].qty)"
 
     # MEAN(orders.products.price) on users via Direct: nest 1
     d_price = Direct(edge_op, price)
@@ -192,7 +192,7 @@ def test_count_blocks_copy_back_through_the_same_edge():
     planned = plan_directed(b, agg_hop=4, max_nest=2)
     names = {p.name for p in planned}
     assert names
-    assert "users.MAX(orders.qty)" in names
+    assert "users[uid].MAX(orders[uid].qty)" in names
     counted = plan_directed(
         b,
         agg_hop=4,
@@ -200,10 +200,10 @@ def test_count_blocks_copy_back_through_the_same_edge():
         aggregators=("max", "min", "mean", "std", "count", "mode"),
     )
     counted_names = {p.name for p in counted}
-    assert any(name.endswith("COUNT(orders)") for name in counted_names)
-    assert "users.COUNT(__target__)" in counted_names
-    assert "users.MAX(__target__.users.age)" not in counted_names
-    assert "users.MAX(__target__.users.MAX(orders.qty))" not in counted_names
+    assert any(name.endswith("COUNT(orders[uid])") for name in counted_names)
+    assert "users[uid].COUNT(__target__[uid])" in counted_names
+    assert "users[uid].MAX(__target__[uid].users[uid].age)" not in counted_names
+    assert "users[uid].MAX(__target__[uid].users[uid].MAX(orders[uid].qty))" not in counted_names
     # Without COUNT in aggregators, the info skip does not fire.
     no_count = {
         p.name
@@ -214,7 +214,7 @@ def test_count_blocks_copy_back_through_the_same_edge():
             aggregators=("max", "min", "mean", "std", "mode"),
         )
     }
-    assert "users.MAX(__target__.users.age)" in no_count
+    assert "users[uid].MAX(__target__[uid].users[uid].age)" in no_count
 
 
 def test_history_table_is_not_expanded_further():
@@ -234,10 +234,10 @@ def test_history_table_is_not_expanded_further():
             aggregators=("max", "min", "mean", "std", "count", "mode"),
         )
     }
-    assert "users.MAX(_RDBL_target_history.label)" in names
-    assert any(n.endswith("COUNT(_RDBL_target_history)") for n in names)
-    assert all("_RDBL_target_history.users." not in n for n in names)
-    assert "users.MAX(orders.users.MAX(_RDBL_target_history.label))" not in names
+    assert "users[uid].MAX(_RDBL_target_history[uid].label)" in names
+    assert any(n.endswith("COUNT(_RDBL_target_history[uid])") for n in names)
+    assert all("_RDBL_target_history[uid].users[" not in n for n in names)
+    assert "users[uid].MAX(orders[uid].users[uid].MAX(_RDBL_target_history[uid].label))" not in names
 
 
 def test_no_copy_back_along_the_same_edge():
@@ -251,16 +251,49 @@ def test_no_copy_back_along_the_same_edge():
             aggregators=("max", "min", "mean", "std", "count", "mode"),
         )
     }
-    assert "users.age" in names
-    assert "users.MAX(orders.qty)" in names
-    assert any(n.endswith("COUNT(orders)") for n in names)
-    assert "users.MAX(orders.users.age)" not in names
-    assert "users.MAX(orders.users.MAX(orders.qty))" not in names
+    assert "users[uid].age" in names
+    assert "users[uid].MAX(orders[uid].qty)" in names
+    assert any(n.endswith("COUNT(orders[uid])") for n in names)
+    assert "users[uid].MAX(orders[uid].users[uid].age)" not in names
+    assert "users[uid].MAX(orders[uid].users[uid].MAX(orders[uid].qty))" not in names
     # Different key: orders → products, then orders → users.
-    assert "users.MAX(orders.products.price)" in names
+    assert "users[uid].MAX(orders[uid].products[pid].price)" in names
     # Info skip also drops Agg(Direct) through ``__target__`` when COUNT is planned.
-    assert "users.MAX(__target__.users.age)" not in names
-    assert "users.MAX(__target__.users.MAX(orders.qty))" not in names
+    assert "users[uid].MAX(__target__[uid].users[uid].age)" not in names
+    assert "users[uid].MAX(__target__[uid].users[uid].MAX(orders[uid].qty))" not in names
+
+
+def test_two_foreign_keys_to_the_same_parent_are_both_kept():
+    tables = {
+        "__target__": TableSchema("__target__", {"date": "datetime"}),
+        "posts": TableSchema(
+            "posts",
+            {"Id": "id", "Score": "numeric"},
+            pkey="Id",
+        ),
+        "postLinks": TableSchema(
+            "postLinks",
+            {
+                "Id": "id",
+                "PostId": "id",
+                "RelatedPostId": "id",
+                "LinkTypeId": "numeric",
+            },
+            pkey="Id",
+            fkeys={"PostId": "posts", "RelatedPostId": "posts"},
+        ),
+    }
+    bundle = SchemaBundle(tables=tables, entity_table="posts", entity_pk="Id")
+    names = {
+        p.name
+        for p in plan_directed(
+            bundle, agg_hop=2, max_nest=1, aggregators=("max", "count")
+        )
+    }
+    assert "posts[Id].MAX(postLinks[PostId].LinkTypeId)" in names
+    assert "posts[Id].MAX(postLinks[RelatedPostId].LinkTypeId)" in names
+    assert "posts[Id].COUNT(postLinks[PostId])" in names
+    assert "posts[Id].COUNT(postLinks[RelatedPostId])" in names
 
 
 def test_summary_counts_match_the_plan():

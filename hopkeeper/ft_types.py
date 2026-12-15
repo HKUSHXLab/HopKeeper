@@ -1,17 +1,16 @@
-"""Feature objects that FastDFS ``dfs2sql`` walks.
+"""Feature objects that FastDFS ``rf2sql`` walks.
 
-Taken from Featuretools 1.31, narrowed to the objects HopKeeper builds:
+Every relationship step is ``table[fk]``. The foreign-key column is always
+included, including when the child has only one foreign key to that parent,
+so two paths from the same child cannot share a name.
 
-- ``feature_base.py``: ``FeatureBase.get_name``, ``get_depth``, ``get_dependencies``;
-  ``IdentityFeature``; ``DirectFeature``; ``AggregationFeature.generate_name``
-- ``entityset/relationship.py``: ``Relationship``, ``RelationshipPath``, and the
-  ``parent[fk]`` alias used when two foreign keys share the same parent
-- ``primitives/base/aggregation_primitive_base.py``: ``NAME(child.column)``,
-  and ``Count.generate_name`` which omits the column (``COUNT(child)``)
+- A column is its own name.
+- A direct copy is ``parent[fk].base``.
+- An aggregation is ``NAME(child[fk].base)``.
+- ``Count`` omits the column and names the child: ``COUNT(child[fk])``.
 
-Names match Featuretools for one base feature, no ``where`` clause, no
-``use_previous``, and default primitive arguments. FastDFS on the ``hopkeeper``
-branch reads these objects instead of importing Featuretools for this path.
+Names have no ``d{depth}__`` prefix. That prefix is added when the column is
+materialized.
 """
 
 from __future__ import annotations
@@ -26,13 +25,13 @@ class PrimitiveBase:
 
 
 class AggregationPrimitive(PrimitiveBase):
-    """Taken from ``featuretools.primitives.base.AggregationPrimitive``."""
+    """An aggregation. The name is ``NAME(child[fk].base)``."""
 
     name = "aggregation"
 
     def get_args_string(self) -> str:
-        # HopKeeper constructs primitives with Featuretools' default arguments,
-        # and Featuretools omits arguments that equal their default.
+        # Primitives are built with their default arguments, and those
+        # arguments are omitted from the name.
         return ""
 
     def generate_name(
@@ -55,7 +54,7 @@ class AggregationPrimitive(PrimitiveBase):
 
 
 class Count(AggregationPrimitive):
-    """Taken from ``featuretools.primitives.Count``."""
+    """Count names the child and omits the column: ``COUNT(child[fk])``."""
 
     name = "count"
 
@@ -109,9 +108,7 @@ class _Frame:
 class EntitySet:
     """Tables and foreign keys used while lowering a plan.
 
-    Taken from the slice of ``featuretools.EntitySet`` that naming and
-    relationship lookup need: dataframe columns, and one ``Relationship``
-    per foreign key.
+    It keeps dataframe columns and one ``Relationship`` per foreign key.
     """
 
     def __init__(self, id: str = "agg_hop"):
@@ -153,7 +150,7 @@ class EntitySet:
 
 
 class Relationship:
-    """Taken from ``featuretools.entityset.relationship.Relationship``."""
+    """One foreign key. Both ends are named ``table[fk]``."""
 
     def __init__(
         self,
@@ -171,26 +168,12 @@ class Relationship:
         self.parent_column = _Column(parent_column_name)
         self.child_column = _Column(child_column_name)
 
-    def _is_unique(self) -> bool:
-        """True when this child has only one foreign key to this parent."""
-        matches = [
-            r
-            for r in self.entityset.relationships
-            if r._child_dataframe_name == self._child_dataframe_name
-            and r._parent_dataframe_name == self._parent_dataframe_name
-        ]
-        return len(matches) == 1
-
     @property
     def parent_name(self) -> str:
-        if self._is_unique():
-            return self._parent_dataframe_name
         return "%s[%s]" % (self._parent_dataframe_name, self._child_column_name)
 
     @property
     def child_name(self) -> str:
-        if self._is_unique():
-            return self._child_dataframe_name
         return "%s[%s]" % (self._child_dataframe_name, self._child_column_name)
 
     def __repr__(self) -> str:
@@ -203,7 +186,7 @@ class Relationship:
 
 
 class RelationshipPath:
-    """Taken from ``featuretools.entityset.relationship.RelationshipPath``.
+    """Ordered relationship steps. The path name joins each step with ``.``.
 
     Each step is ``(is_forward, relationship)``. Direct features use a forward
     step (child looks up the parent). Aggregation features use a backward step.
@@ -231,7 +214,7 @@ def _direction_name(is_forward: bool, relationship: Relationship) -> str:
 
 
 class FeatureBase:
-    """Taken from ``featuretools.feature_base.feature_base.FeatureBase``."""
+    """A column, a direct copy, or an aggregation. ``get_name()`` is cached."""
 
     def __init__(
         self,
@@ -275,7 +258,7 @@ class FeatureBase:
 
 
 class IdentityFeature(FeatureBase):
-    """Taken from ``featuretools.feature_base.IdentityFeature``. Depth 0."""
+    """A column. The name is the column name. Depth 0."""
 
     def __init__(self, dataframe_name: str, column_name: str):
         self.column_name = column_name
@@ -294,10 +277,10 @@ class IdentityFeature(FeatureBase):
 
 
 class DirectFeature(FeatureBase):
-    """Taken from ``featuretools.feature_base.DirectFeature``.
+    """A direct copy. The name is ``parent[fk].base``.
 
     The relationship step is forward: the feature lives on the child and
-    copies a feature from the parent. The name is ``parent.base``.
+    copies a feature from the parent.
     """
 
     def __init__(self, base_feature: FeatureBase, child_dataframe_name: str, relationship: Relationship):
@@ -314,12 +297,11 @@ class DirectFeature(FeatureBase):
 
 
 class AggregationFeature(FeatureBase):
-    """Taken from ``featuretools.feature_base.AggregationFeature``.
+    """An aggregation. The child is always qualified by the foreign key.
 
     The relationship step is backward: the feature lives on the parent and
-    aggregates a feature from the child. A unique foreign key names the child
-    table (``MEAN(orders.qty)``). A second foreign key to the same parent
-    uses the Featuretools alias (``MEAN(orders[uid].qty)``).
+    aggregates a feature from the child. A typical name is
+    ``MEAN(orders[uid].qty)``.
     """
 
     def __init__(
@@ -331,7 +313,6 @@ class AggregationFeature(FeatureBase):
     ):
         self.child_dataframe_name = base_feature.dataframe_name
         self.parent_dataframe_name = parent_dataframe_name
-        self._path_is_unique = _path_is_unique(relationship_path)
         super().__init__(
             parent_dataframe_name,
             [base_feature],
@@ -340,8 +321,6 @@ class AggregationFeature(FeatureBase):
         )
 
     def relationship_path_name(self) -> str:
-        if self._path_is_unique:
-            return self.child_dataframe_name
         return self.relationship_path.name
 
     def generate_name(self) -> str:
@@ -353,12 +332,3 @@ class AggregationFeature(FeatureBase):
             use_prev_str="",
         )
 
-
-def _path_is_unique(path: RelationshipPath) -> bool:
-    """One backward edge whose child has a single foreign key to that parent."""
-    if len(path) != 1:
-        return False
-    is_forward, relationship = path[0]
-    if is_forward:
-        return False
-    return relationship._is_unique()

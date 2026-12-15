@@ -50,11 +50,14 @@ def test_period_agg_planned_alongside_mean():
         b, agg_hop=2, max_nest=2, aggregators=("mean", "count"), periodic=True, periods=("week",)
     )
     names = {p.name for p in planned}
-    assert any("MEAN(orders.qty)" in n or n.endswith("MEAN(orders.qty)") for n in names)
+    assert any("MEAN(orders[uid].qty)" in n for n in names)
     period_names = [n for n in names if "WEEK_MEAN" in n and "qty" in n]
     assert period_names, names
-    # Direct onto target: users.MEAN_WEEK_MEAN(orders.qty)
-    assert any(n.startswith("users.") and "MEAN_WEEK_MEAN(orders.qty)" in n for n in period_names)
+    # Direct onto target: users[uid].MEAN_WEEK_MEAN(orders[uid].qty)
+    assert any(
+        n.startswith("users[uid].") and "MEAN_WEEK_MEAN(orders[uid].qty)" in n
+        for n in period_names
+    )
 
 
 def test_period_not_planned_without_flag():
