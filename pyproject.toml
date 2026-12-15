@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hopkeeper"
-version = "0.1.0"
+version = "0.1.1"
 description = "Hop-synchronous Direct and Agg features for relational tables"
 readme = "README.md"
 license = {text = "Apache-2.0"}
