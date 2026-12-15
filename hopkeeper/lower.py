@@ -161,6 +161,8 @@ def entityset_from_frames(
                 out[c] = "Datetime"
             elif kind in ("categorical", "bool"):
                 out[c] = "Categorical"
+            elif kind == "text":
+                out[c] = "NaturalLanguage"
             elif kind == "id":
                 out[c] = "Categorical"
         return out

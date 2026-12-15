@@ -27,7 +27,7 @@ AggName = Literal[
     "percent_true",
     "passthrough",
 ]
-ColKind = Literal["numeric", "datetime", "categorical", "bool", "id"]
+ColKind = Literal["numeric", "datetime", "categorical", "bool", "text", "id"]
 
 # max/min/num_unique on numbers, mode/num_unique on categories.
 DEFAULT_AGGS: tuple[str, ...] = ("max", "min", "num_unique", "mode")
@@ -161,6 +161,7 @@ class AggHopPlanner:
         if kind == "bool":
             allowed = {"mode", "num_unique", "all", "any", "num_true", "percent_true"}
             return [a for a in order if a in allowed and a in aggs]
+        # text has no column aggregation. count is relationship-level.
         return []
 
 def classify_columns(

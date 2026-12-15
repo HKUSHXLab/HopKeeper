@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Optional
 
 import pandas as pd
@@ -10,8 +11,40 @@ from .directed_plan import DEFAULT_PERIODS, plan_directed
 from .expr import PlannedFeature
 from .lower import entityset_from_frames, lower_planned
 from .periodic import unwrap_period_root
-from .planner import DEFAULT_AGGS
+from .planner import DEFAULT_AGGS, ColKind
 from .schema import SchemaBundle, schema_bundle_from_frames
+
+
+# Same mapping parse_one_column uses for a FastDFS RDB. A pandas bool or int
+# column is stored as float, and free text is not a category.
+_RDB_DTYPE_KIND: dict[str, ColKind] = {
+    "float": "numeric",
+    "category": "categorical",
+    "datetime": "datetime",
+    "text": "text",
+    "timestamp": "numeric",
+    "foreign_key": "id",
+    "primary_key": "id",
+}
+
+
+def _rdb_dtype_kind(dtype) -> ColKind | None:
+    name = getattr(dtype, "value", dtype)
+    return _RDB_DTYPE_KIND.get(str(name))
+
+
+def _kinds_from_rdb(rdb) -> dict[str, dict[str, ColKind]]:
+    kinds: dict[str, dict[str, ColKind]] = {}
+    for name in rdb.table_names:
+        meta = rdb.get_table_metadata(name)
+        columns = getattr(meta, "columns", None) or []
+        table_kinds: dict[str, ColKind] = {}
+        for col in columns:
+            kind = _rdb_dtype_kind(getattr(col, "dtype", None))
+            if kind is not None:
+                table_kinds[col.name] = kind
+        kinds[name] = table_kinds
+    return kinds
 
 
 def _rdb_time_cols(rdb) -> dict[str, str]:
@@ -49,6 +82,7 @@ def bundle_from_rdb(
     # Engine synthetic index must never be planned/aggregated.
     id_cols.append("__target_index__")
     time_cols = _rdb_time_cols(rdb)
+    rdb_kinds = _kinds_from_rdb(rdb)
     bundle = schema_bundle_from_frames(
         frames,
         entity_table=entity_table,
@@ -59,12 +93,22 @@ def bundle_from_rdb(
         target_table=target_table,
         target_id_cols=id_cols,
     )
+    tables = {}
+    for name, table in bundle.tables.items():
+        override = rdb_kinds.get(name)
+        if not override:
+            tables[name] = table
+            continue
+        columns = dict(table.columns)
+        for col, kind in override.items():
+            if col in columns:
+                columns[col] = kind
+        tables[name] = replace(table, columns=columns)
+    bundle = replace(bundle, tables=tables)
     # Target FK column is the key_mappings key (may differ from entity pk name).
     if key_mappings:
         tcol = next(iter(key_mappings.keys()))
         if tcol != bundle.entity_pk:
-            from dataclasses import replace
-
             bundle = replace(bundle, target_entity_fk=tcol)
     return bundle
 

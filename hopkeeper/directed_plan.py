@@ -56,6 +56,7 @@ def ft_aggs_for_kind(
         # Featuretools keeps boolean columns off numeric and category primitives.
         allowed = {"all", "any", "num_true", "percent_true"}
         return [a for a in order if a in allowed and a in aggs]
+    # text matches NaturalLanguage, which has no column aggregation.
     return []
 
 
