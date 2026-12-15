@@ -17,7 +17,7 @@ from fastdfs.dfs.rf2sql_engine import RF2SQLEngine
 
 from hopkeeper.execute import plan_features_for_rdb
 from hopkeeper.session import AggHopSession
-from tests.test_execute_dfs2sql import _synth_rdb_and_target
+from tests.test_execute_rf2sql import _synth_rdb_and_target
 
 
 def test_plan_names_do_not_depend_on_hash_seed():

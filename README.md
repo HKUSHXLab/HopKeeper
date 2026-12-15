@@ -12,7 +12,7 @@ Following motivations in [Xu et al. (2026)](https://arxiv.org/abs/2602.13697), w
 pip install -e ".[dev]"
 ```
 
-Planning does not need anything else. Computing a matrix needs [FastDFS](https://github.com/HKUSHXLab/fastdfs) checked out on the `hopkeeper` branch and installed (`pip install -e /path/to/fastdfs`). That branch reads the feature objects in `hopkeeper/ft_types.py`. Those objects follow the Featuretools 1.31 classes FastDFS used to require: `FeatureBase`, `IdentityFeature`, `DirectFeature`, `AggregationFeature`, and the relationship and aggregation types they hang off. FastDFS is a separate project and stays under Apache-2.0.
+Planning does not need anything else. Computing a matrix needs [FastDFS](https://github.com/HKUSHXLab/fastdfs) on the [`feat/flexible-feature-generator`](https://github.com/HKUSHXLab/fastdfs/tree/feat/flexible-feature-generator) branch, installed with `pip install -e /path/to/fastdfs`. That branch will be merged into FastDFS main. It compiles the feature objects in `hopkeeper/ft_types.py` with `rf2sql`. FastDFS is a separate project and stays under Apache-2.0.
 
 RelBench helpers are an extra: `pip install -e ".[relbench]"`.
 
@@ -45,4 +45,4 @@ Set `RELBENCH_CACHE_DIR` before those commands.
 pytest
 ```
 
-`tests/test_target_history.py::test_study_outcome_plans_history_feats` is marked `slow` and needs the rel-trial database. The execution tests need the FastDFS `hopkeeper` branch on `PYTHONPATH` or installed.
+`tests/test_target_history.py::test_study_outcome_plans_history_feats` is marked `slow` and needs the rel-trial database. The execution tests need FastDFS `feat/flexible-feature-generator` on `PYTHONPATH` or installed.

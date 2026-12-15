@@ -1,4 +1,4 @@
-"""dfs2sql execution on a synthetic database."""
+"""rf2sql execution on a synthetic database."""
 
 from __future__ import annotations
 

@@ -86,12 +86,12 @@ def plan_features_for_rdb(
     periods: tuple[str, ...] = DEFAULT_PERIODS,
     period_outer_aggs: tuple[str, ...] | None = None,
 ) -> tuple[SchemaBundle, list[PlannedFeature], list[Any], dict[str, int]]:
-    """Plan IR and lower non-period features to Featuretools.
+    """Plan IR and lower non-period features for FastDFS ``rf2sql``.
 
     PeriodAgg (and Direct-wrapped PeriodAgg) stay in ``planned`` but are not
     lowered; the session computes them via hierarchical DuckDB SQL.
 
-    Also returns ``hop_by_name``: FT ``get_name()`` / IR name → IR hop distance.
+    Also returns ``hop_by_name``: ``get_name()`` / IR name → IR hop distance.
     """
     bundle = bundle_from_rdb(
         rdb,
