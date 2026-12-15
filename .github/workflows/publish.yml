@@ -16,6 +16,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        # Fetch the branch or tag by name. A bare commit id is not a remote ref.
+        ref: ${{ github.ref }}
 
     - name: Set up Python
       uses: actions/setup-python@v5
