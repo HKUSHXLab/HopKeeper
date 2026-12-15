@@ -30,7 +30,7 @@ with AggHopSession(rdb, key_mappings, entity_table="users", agg_hop=2, max_nest=
 
 `compute_features` is the RelBench entry. It builds the database, optionally joins the past-label history table, plans at `max_hop`, and returns the columns whose hop is at most `depth`. `compute_collector_features` is the same function.
 
-`DEFAULT_AGGS` is `max`, `min`, `n_unique`, and `mode`. `STANDARD_AGGS` adds `mean`, `std`, and `count`.
+`DEFAULT_AGGS` is `max`, `min`, `num_unique`, and `mode`. `STANDARD_AGGS` adds `mean`, `std`, and `count`. `sum` is available when requested and applies to numeric columns.
 
 ```bash
 python scripts/count_agg_hop.py --dataset rel-f1 --task driver-top3 --hop 2

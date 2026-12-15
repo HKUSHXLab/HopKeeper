@@ -68,6 +68,30 @@ def test_lowered_names_match_the_plan():
     assert any(p.name.endswith("COUNT(orders[uid])") for p, _ in pairs)
 
 
+def _aggregation(feature):
+    if isinstance(feature, AggregationFeature):
+        return feature
+    for base in feature.base_features:
+        found = _aggregation(base)
+        if found is not None:
+            return found
+    return None
+
+
+def test_sum_and_num_unique_lower_to_those_primitive_names():
+    b = make_bundle()
+    planned = plan_directed(
+        b, agg_hop=2, max_nest=1, aggregators=("sum", "num_unique")
+    )
+    es = entityset_from_frames(b, _frames())
+    pairs = lower_planned(es, planned)
+    by_name = {f.get_name(): f for _, f in pairs}
+    summed = _aggregation(by_name["users[uid].SUM(orders[uid].qty)"])
+    counted = _aggregation(by_name["users[uid].NUM_UNIQUE(orders[uid].channel)"])
+    assert summed.primitive.name == "sum"
+    assert counted.primitive.name == "num_unique"
+
+
 def test_self_foreign_key_is_not_planned():
     tables = {
         "__target__": TableSchema("__target__", {"date": "datetime"}),

@@ -21,6 +21,7 @@ from .ft_types import (
     NumUnique,
     RelationshipPath,
     Std,
+    Sum,
 )
 from .schema import SchemaBundle
 
@@ -30,9 +31,10 @@ _PRIMS = {
     "max": Max,
     "min": Min,
     "mean": Mean,
+    "sum": Sum,
     "std": Std,
     "mode": Mode,
-    "n_unique": NumUnique,
+    "num_unique": NumUnique,
     "count": Count,
 }
 

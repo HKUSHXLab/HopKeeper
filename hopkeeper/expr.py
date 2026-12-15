@@ -16,7 +16,7 @@ from typing import Literal, Union
 
 from .planner import ColKind
 
-AggOp = Literal["max", "min", "mean", "std", "count", "mode", "n_unique"]
+AggOp = Literal["max", "min", "mean", "sum", "std", "count", "mode", "num_unique"]
 PeriodName = Literal["day", "week", "month", "quarter", "year"]
 
 
@@ -118,9 +118,7 @@ def expr_table(expr: FeatExpr) -> str:
 
 
 def _ft_op_token(op: str) -> str:
-    """Match Featuretools ``primitive.name`` uppercased (``num_unique`` → ``NUM_UNIQUE``)."""
-    if op == "n_unique":
-        return "NUM_UNIQUE"
+    """Uppercase the aggregator name, matching ``primitive.name.upper()``."""
     return op.upper()
 
 

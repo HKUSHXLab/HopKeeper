@@ -13,12 +13,12 @@ import pandas as pd
 from .graph import RelGraph, graph_from_relbench_db
 
 AggName = Literal[
-    "max", "min", "mean", "std", "count", "mode", "n_unique", "passthrough"
+    "max", "min", "mean", "sum", "std", "count", "mode", "num_unique", "passthrough"
 ]
 ColKind = Literal["numeric", "datetime", "categorical", "bool", "id"]
 
-# max/min/n_unique on numbers, mode/n_unique on categories.
-DEFAULT_AGGS: tuple[str, ...] = ("max", "min", "n_unique", "mode")
+# max/min/num_unique on numbers, mode/num_unique on categories.
+DEFAULT_AGGS: tuple[str, ...] = ("max", "min", "num_unique", "mode")
 
 # Numeric mean/std/count plus categorical mode. This is the set used to build matrices.
 STANDARD_AGGS: tuple[str, ...] = ("max", "min", "mean", "std", "count", "mode")
@@ -52,8 +52,8 @@ class AggHopPlanner:
     - Target hop-0 columns are passthrough (no agg), excluding id/label keys.
 
     Aggregator applicability (given ``aggregators`` filter):
-    - numeric / datetime: ``max``, ``min``, ``n_unique`` (and ``mean``/``std`` if enabled)
-    - categorical: ``mode``, ``n_unique``
+    - numeric / datetime: ``max``, ``min``, ``num_unique`` (and ``mean``/``sum``/``std`` if enabled)
+    - categorical: ``mode``, ``num_unique``
     - ``count`` (if enabled): one relationship-level COUNT per walk end
     """
 
@@ -138,16 +138,16 @@ class AggHopPlanner:
         # preserve aggregator declaration order
         order = [a for a in self.aggregators if a != "count"]
         if kind == "numeric" or (kind == "datetime" and self.datetime_as_numeric):
-            allowed = {"max", "min", "mean", "std", "n_unique"}
+            allowed = {"max", "min", "mean", "sum", "std", "num_unique"}
             return [a for a in order if a in allowed and a in aggs]
         if kind == "datetime":
-            allowed = {"max", "min", "n_unique"}
+            allowed = {"max", "min", "num_unique"}
             return [a for a in order if a in allowed and a in aggs]
         if kind == "categorical":
-            allowed = {"mode", "n_unique"}
+            allowed = {"mode", "num_unique"}
             return [a for a in order if a in allowed and a in aggs]
         if kind == "bool":
-            allowed = {"mode", "n_unique"}
+            allowed = {"mode", "num_unique"}
             return [a for a in order if a in allowed and a in aggs]
         return []
 

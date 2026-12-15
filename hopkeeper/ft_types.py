@@ -81,6 +81,10 @@ class Mean(AggregationPrimitive):
     name = "mean"
 
 
+class Sum(AggregationPrimitive):
+    name = "sum"
+
+
 class Std(AggregationPrimitive):
     name = "std"
 

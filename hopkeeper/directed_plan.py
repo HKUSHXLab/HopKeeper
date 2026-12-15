@@ -27,7 +27,7 @@ from .schema import SchemaBundle
 
 DEFAULT_PERIODS: tuple[str, ...] = ("week", "month", "quarter", "year")
 # Period hierarchy is numeric-only for now (same as inner numeric aggs / count).
-_PERIOD_OPS = frozenset({"max", "min", "mean", "std", "count"})
+_PERIOD_OPS = frozenset({"max", "min", "mean", "sum", "std", "count"})
 
 
 def ft_aggs_for_kind(
@@ -44,13 +44,13 @@ def ft_aggs_for_kind(
         # datetime handled as numeric only after epoch preprocess; still skip raw datetime
         if kind == "datetime":
             return []
-        allowed = {"max", "min", "mean", "std"}
+        allowed = {"max", "min", "mean", "sum", "std"}
         return [a for a in order if a in allowed and a in aggs]
     if kind == "datetime":
         return []
     if kind == "categorical":
         # FT Mode/NumUnique require Semantic Tags=['category'] (not Boolean).
-        allowed = {"mode", "n_unique"}
+        allowed = {"mode", "num_unique"}
         return [a for a in order if a in allowed and a in aggs]
     if kind == "bool":
         # Booleans are often not category-tagged after Direct; skip mode.

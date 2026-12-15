@@ -73,6 +73,31 @@ def test_numeric_feature_values_are_finite():
     assert float(mat.loc[mat["uid"] == "u1", col].iloc[0]) == 2.0
 
 
+def _column(matrix: pd.DataFrame, name: str) -> str:
+    matches = [c for c in matrix.columns if c == name or c.endswith(f"__{name}")]
+    assert matches, list(matrix.columns)
+    return matches[0]
+
+
+def test_sum_and_num_unique_values():
+    rdb, target = _synth_rdb_and_target()
+    mat, _planned = compute_agg_hop_matrix(
+        rdb,
+        target,
+        {"uid": "users.uid"},
+        entity_table="users",
+        agg_hop=2,
+        max_nest=1,
+        aggregators=("sum", "num_unique"),
+    )
+    total = _column(mat, "users[uid].SUM(orders[uid].qty)")
+    kinds = _column(mat, "users[uid].NUM_UNIQUE(orders[uid].channel)")
+    assert float(mat.loc[mat["uid"] == "u1", total].iloc[0]) == 3.0
+    assert float(mat.loc[mat["uid"] == "u2", total].iloc[0]) == 3.0
+    assert float(mat.loc[mat["uid"] == "u1", kinds].iloc[0]) == 2.0
+    assert float(mat.loc[mat["uid"] == "u2", kinds].iloc[0]) == 1.0
+
+
 def test_session_reuses_the_same_columns():
     rdb, target = _synth_rdb_and_target()
     mat1, p1 = compute_agg_hop_matrix(

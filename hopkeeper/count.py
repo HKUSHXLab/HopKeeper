@@ -54,13 +54,13 @@ def _aggs_for_kind(
     aggs = set(aggregators)
     order = [a for a in aggregators if a != "count"]
     if kind == "numeric" or (kind == "datetime" and datetime_as_numeric):
-        allowed = {"max", "min", "mean", "std", "n_unique"}
+        allowed = {"max", "min", "mean", "sum", "std", "num_unique"}
         return [a for a in order if a in allowed and a in aggs]
     if kind == "datetime":
-        allowed = {"max", "min", "n_unique"}
+        allowed = {"max", "min", "num_unique"}
         return [a for a in order if a in allowed and a in aggs]
     if kind in ("categorical", "bool"):
-        allowed = {"mode", "n_unique"}
+        allowed = {"mode", "num_unique"}
         return [a for a in order if a in allowed and a in aggs]
     return []
 

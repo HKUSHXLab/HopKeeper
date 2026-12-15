@@ -296,6 +296,20 @@ def test_two_foreign_keys_to_the_same_parent_are_both_kept():
     assert "posts[Id].COUNT(postLinks[RelatedPostId])" in names
 
 
+def test_sum_is_numeric_and_num_unique_is_categorical():
+    b = make_bundle()
+    names = {
+        p.name
+        for p in plan_directed(
+            b, agg_hop=2, max_nest=1, aggregators=("sum", "num_unique")
+        )
+    }
+    assert "users[uid].SUM(orders[uid].qty)" in names
+    assert "users[uid].NUM_UNIQUE(orders[uid].channel)" in names
+    assert "users[uid].SUM(orders[uid].channel)" not in names
+    assert "users[uid].NUM_UNIQUE(orders[uid].qty)" not in names
+
+
 def test_summary_counts_match_the_plan():
     b = make_bundle()
     planned = plan_directed(b, agg_hop=2, max_nest=2)
