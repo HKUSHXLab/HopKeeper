@@ -310,6 +310,39 @@ def test_sum_is_numeric_and_num_unique_is_categorical():
     assert "users[uid].NUM_UNIQUE(orders[uid].qty)" not in names
 
 
+def test_boolean_aggregators_apply_only_to_bool_columns():
+    tables = {
+        "__target__": TableSchema("__target__", {"date": "datetime"}),
+        "users": TableSchema(
+            "users",
+            {"uid": "id", "age": "numeric"},
+            pkey="uid",
+        ),
+        "orders": TableSchema(
+            "orders",
+            {"oid": "id", "uid": "id", "qty": "numeric", "flag": "bool"},
+            pkey="oid",
+            fkeys={"uid": "users"},
+        ),
+    }
+    bundle = SchemaBundle(tables=tables, entity_table="users", entity_pk="uid")
+    names = {
+        p.name
+        for p in plan_directed(
+            bundle,
+            agg_hop=2,
+            max_nest=1,
+            aggregators=("all", "any", "num_true", "percent_true", "max"),
+        )
+    }
+    assert "users[uid].ALL(orders[uid].flag)" in names
+    assert "users[uid].ANY(orders[uid].flag)" in names
+    assert "users[uid].NUM_TRUE(orders[uid].flag)" in names
+    assert "users[uid].PERCENT_TRUE(orders[uid].flag)" in names
+    assert "users[uid].MAX(orders[uid].flag)" not in names
+    assert "users[uid].ALL(orders[uid].qty)" not in names
+
+
 def test_summary_counts_match_the_plan():
     b = make_bundle()
     planned = plan_directed(b, agg_hop=2, max_nest=2)

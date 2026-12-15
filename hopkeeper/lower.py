@@ -18,7 +18,11 @@ from .ft_types import (
     Mean,
     Min,
     Mode,
+    All,
+    Any,
+    NumTrue,
     NumUnique,
+    PercentTrue,
     RelationshipPath,
     Std,
     Sum,
@@ -35,6 +39,10 @@ _PRIMS = {
     "std": Std,
     "mode": Mode,
     "num_unique": NumUnique,
+    "all": All,
+    "any": Any,
+    "num_true": NumTrue,
+    "percent_true": PercentTrue,
     "count": Count,
 }
 

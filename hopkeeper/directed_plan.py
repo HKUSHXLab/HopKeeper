@@ -53,8 +53,9 @@ def ft_aggs_for_kind(
         allowed = {"mode", "num_unique"}
         return [a for a in order if a in allowed and a in aggs]
     if kind == "bool":
-        # Booleans are often not category-tagged after Direct; skip mode.
-        return []
+        # Featuretools keeps boolean columns off numeric and category primitives.
+        allowed = {"all", "any", "num_true", "percent_true"}
+        return [a for a in order if a in allowed and a in aggs]
     return []
 
 

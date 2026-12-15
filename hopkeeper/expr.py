@@ -16,7 +16,20 @@ from typing import Literal, Union
 
 from .planner import ColKind
 
-AggOp = Literal["max", "min", "mean", "sum", "std", "count", "mode", "num_unique"]
+AggOp = Literal[
+    "max",
+    "min",
+    "mean",
+    "sum",
+    "std",
+    "count",
+    "mode",
+    "num_unique",
+    "all",
+    "any",
+    "num_true",
+    "percent_true",
+]
 PeriodName = Literal["day", "week", "month", "quarter", "year"]
 
 
@@ -105,6 +118,8 @@ def expr_kind(expr: FeatExpr) -> ColKind:
     # Aggregator output kinds for further nesting
     if expr.op == "mode":
         return "categorical"
+    if expr.op in ("all", "any"):
+        return "bool"
     return "numeric"
 
 

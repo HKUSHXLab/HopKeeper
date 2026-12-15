@@ -92,6 +92,46 @@ def test_sum_and_num_unique_lower_to_those_primitive_names():
     assert counted.primitive.name == "num_unique"
 
 
+def test_boolean_aggregators_lower_to_those_primitive_names():
+    tables = {
+        "__target__": TableSchema("__target__", {"date": "datetime"}),
+        "users": TableSchema(
+            "users",
+            {"uid": "id", "age": "numeric"},
+            pkey="uid",
+        ),
+        "orders": TableSchema(
+            "orders",
+            {"oid": "id", "uid": "id", "qty": "numeric", "flag": "bool"},
+            pkey="oid",
+            fkeys={"uid": "users"},
+        ),
+    }
+    bundle = SchemaBundle(tables=tables, entity_table="users", entity_pk="uid")
+    planned = plan_directed(
+        bundle,
+        agg_hop=2,
+        max_nest=1,
+        aggregators=("all", "any", "num_true", "percent_true"),
+    )
+    frames = {
+        "users": pd.DataFrame({"uid": ["u1"], "age": [20.0]}),
+        "orders": pd.DataFrame(
+            {"oid": ["o1", "o2"], "uid": ["u1", "u1"], "qty": [1.0, 2.0], "flag": [True, False]}
+        ),
+    }
+    pairs = lower_planned(entityset_from_frames(bundle, frames), planned)
+    by_name = {f.get_name(): f for _, f in pairs}
+    expected = {
+        "users[uid].ALL(orders[uid].flag)": "all",
+        "users[uid].ANY(orders[uid].flag)": "any",
+        "users[uid].NUM_TRUE(orders[uid].flag)": "num_true",
+        "users[uid].PERCENT_TRUE(orders[uid].flag)": "percent_true",
+    }
+    for name, primitive in expected.items():
+        assert _aggregation(by_name[name]).primitive.name == primitive
+
+
 def test_self_foreign_key_is_not_planned():
     tables = {
         "__target__": TableSchema("__target__", {"date": "datetime"}),

@@ -59,8 +59,11 @@ def _aggs_for_kind(
     if kind == "datetime":
         allowed = {"max", "min", "num_unique"}
         return [a for a in order if a in allowed and a in aggs]
-    if kind in ("categorical", "bool"):
+    if kind == "categorical":
         allowed = {"mode", "num_unique"}
+        return [a for a in order if a in allowed and a in aggs]
+    if kind == "bool":
+        allowed = {"mode", "num_unique", "all", "any", "num_true", "percent_true"}
         return [a for a in order if a in allowed and a in aggs]
     return []
 

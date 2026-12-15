@@ -97,6 +97,22 @@ class NumUnique(AggregationPrimitive):
     name = "num_unique"
 
 
+class All(AggregationPrimitive):
+    name = "all"
+
+
+class Any(AggregationPrimitive):
+    name = "any"
+
+
+class NumTrue(AggregationPrimitive):
+    name = "num_true"
+
+
+class PercentTrue(AggregationPrimitive):
+    name = "percent_true"
+
+
 class _Column:
     def __init__(self, name: str):
         self.name = name

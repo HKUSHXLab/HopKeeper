@@ -13,7 +13,19 @@ import pandas as pd
 from .graph import RelGraph, graph_from_relbench_db
 
 AggName = Literal[
-    "max", "min", "mean", "sum", "std", "count", "mode", "num_unique", "passthrough"
+    "max",
+    "min",
+    "mean",
+    "sum",
+    "std",
+    "count",
+    "mode",
+    "num_unique",
+    "all",
+    "any",
+    "num_true",
+    "percent_true",
+    "passthrough",
 ]
 ColKind = Literal["numeric", "datetime", "categorical", "bool", "id"]
 
@@ -147,7 +159,7 @@ class AggHopPlanner:
             allowed = {"mode", "num_unique"}
             return [a for a in order if a in allowed and a in aggs]
         if kind == "bool":
-            allowed = {"mode", "num_unique"}
+            allowed = {"mode", "num_unique", "all", "any", "num_true", "percent_true"}
             return [a for a in order if a in allowed and a in aggs]
         return []
 
