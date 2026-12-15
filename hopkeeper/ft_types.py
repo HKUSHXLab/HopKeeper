@@ -4,10 +4,11 @@ Taken from Featuretools 1.31, narrowed to the objects HopKeeper builds:
 
 - ``feature_base.py``: ``FeatureBase.get_name``, ``get_depth``, ``get_dependencies``;
   ``IdentityFeature``; ``DirectFeature``; ``AggregationFeature.generate_name``
-- ``entityset/relationship.py``: ``Relationship``, ``RelationshipPath``, and the
-  ``parent[fk]`` alias used when two foreign keys share the same parent
-- ``primitives/base/aggregation_primitive_base.py``: ``NAME(child.column)``,
-  and ``Count.generate_name`` which omits the column (``COUNT(child)``)
+- ``entityset/relationship.py``: ``Relationship``, ``RelationshipPath``. Every
+  step is qualified ``table[fk]``, including when the child has one foreign
+  key to that parent, so two paths cannot share a name
+- ``primitives/base/aggregation_primitive_base.py``: ``NAME(child[fk].column)``,
+  and ``Count.generate_name`` which omits the column (``COUNT(child[fk])``)
 
 Names match Featuretools for one base feature, no ``where`` clause, no
 ``use_previous``, and default primitive arguments. FastDFS on the ``hopkeeper``
@@ -171,26 +172,12 @@ class Relationship:
         self.parent_column = _Column(parent_column_name)
         self.child_column = _Column(child_column_name)
 
-    def _is_unique(self) -> bool:
-        """True when this child has only one foreign key to this parent."""
-        matches = [
-            r
-            for r in self.entityset.relationships
-            if r._child_dataframe_name == self._child_dataframe_name
-            and r._parent_dataframe_name == self._parent_dataframe_name
-        ]
-        return len(matches) == 1
-
     @property
     def parent_name(self) -> str:
-        if self._is_unique():
-            return self._parent_dataframe_name
         return "%s[%s]" % (self._parent_dataframe_name, self._child_column_name)
 
     @property
     def child_name(self) -> str:
-        if self._is_unique():
-            return self._child_dataframe_name
         return "%s[%s]" % (self._child_dataframe_name, self._child_column_name)
 
     def __repr__(self) -> str:
@@ -297,7 +284,7 @@ class DirectFeature(FeatureBase):
     """Taken from ``featuretools.feature_base.DirectFeature``.
 
     The relationship step is forward: the feature lives on the child and
-    copies a feature from the parent. The name is ``parent.base``.
+    copies a feature from the parent. The name is ``parent[fk].base``.
     """
 
     def __init__(self, base_feature: FeatureBase, child_dataframe_name: str, relationship: Relationship):
@@ -317,9 +304,8 @@ class AggregationFeature(FeatureBase):
     """Taken from ``featuretools.feature_base.AggregationFeature``.
 
     The relationship step is backward: the feature lives on the parent and
-    aggregates a feature from the child. A unique foreign key names the child
-    table (``MEAN(orders.qty)``). A second foreign key to the same parent
-    uses the Featuretools alias (``MEAN(orders[uid].qty)``).
+    aggregates a feature from the child. The child is always qualified by the
+    foreign key (``MEAN(orders[uid].qty)``).
     """
 
     def __init__(
@@ -331,7 +317,6 @@ class AggregationFeature(FeatureBase):
     ):
         self.child_dataframe_name = base_feature.dataframe_name
         self.parent_dataframe_name = parent_dataframe_name
-        self._path_is_unique = _path_is_unique(relationship_path)
         super().__init__(
             parent_dataframe_name,
             [base_feature],
@@ -340,8 +325,6 @@ class AggregationFeature(FeatureBase):
         )
 
     def relationship_path_name(self) -> str:
-        if self._path_is_unique:
-            return self.child_dataframe_name
         return self.relationship_path.name
 
     def generate_name(self) -> str:
@@ -353,12 +336,3 @@ class AggregationFeature(FeatureBase):
             use_prev_str="",
         )
 
-
-def _path_is_unique(path: RelationshipPath) -> bool:
-    """One backward edge whose child has a single foreign key to that parent."""
-    if len(path) != 1:
-        return False
-    is_forward, relationship = path[0]
-    if is_forward:
-        return False
-    return relationship._is_unique()

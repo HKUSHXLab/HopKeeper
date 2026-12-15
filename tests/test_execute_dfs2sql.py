@@ -67,9 +67,10 @@ def test_numeric_feature_values_are_finite():
         agg_hop=2,
         max_nest=2,
     )
-    assert "users.MAX(orders.qty)" in mat.columns
-    assert mat["users.MAX(orders.qty)"].notna().all()
-    assert float(mat.loc[mat["uid"] == "u1", "users.MAX(orders.qty)"].iloc[0]) == 2.0
+    col = "users[uid].MAX(orders[uid].qty)"
+    assert col in mat.columns
+    assert mat[col].notna().all()
+    assert float(mat.loc[mat["uid"] == "u1", col].iloc[0]) == 2.0
 
 
 def test_session_reuses_the_same_columns():

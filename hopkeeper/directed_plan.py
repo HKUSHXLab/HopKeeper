@@ -20,6 +20,7 @@ from .expr import (
     PlannedFeature,
     expr_kind,
     feature_name,
+    table_fk_name,
 )
 from .planner import DEFAULT_AGGS, ColKind
 from .schema import SchemaBundle
@@ -225,7 +226,7 @@ def plan_directed(
                         # ``__target__`` under outer-cutoff Direct semantics.
                         if isinstance(base, Direct) and base.edge == edge:
                             f_name = feature_name(base.base)
-                            count_name = f"COUNT({edge.child})"
+                            count_name = f"COUNT({table_fk_name(edge.child, edge.fk_col)})"
                             parent_has_f = any(
                                 f_name in em for em in feats[edge.parent].values()
                             )

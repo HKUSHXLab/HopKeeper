@@ -124,32 +124,45 @@ def _ft_op_token(op: str) -> str:
     return op.upper()
 
 
+def table_fk_name(table: str, fk_col: str) -> str:
+    """Qualify a table by the foreign key used to reach it: ``orders[uid]``.
+
+    The foreign-key column is always included. A bare table name is not a
+    unique join when the child has two foreign keys to the same parent.
+    """
+    return f"{table}[{fk_col}]"
+
+
 def feature_name(expr: FeatExpr) -> str:
-    """Featuretools-like name (no ``d{depth}__`` prefix).
+    """Feature name with no ``d{depth}__`` prefix.
 
     Must match ``FeatureBase.get_name()`` after lowering so hop tagging can
-    look up IR hops by materialized column name. Featuretools ``Count`` is
-    special: it names ``COUNT(child_dataframe)`` and omits the index column.
+    look up IR hops by materialized column name. Every relationship step is
+    ``table[fk_col]``. ``Count`` omits the index column: ``COUNT(child[fk])``.
 
-    PeriodAgg: ``{OUTER}_{PERIOD}_{INNER}(child.base)`` (COUNT omits index col).
+    PeriodAgg: ``{OUTER}_{PERIOD}_{INNER}(child[fk].base)`` (COUNT omits the
+    index column).
     """
     if isinstance(expr, Col):
         return expr.column
     if isinstance(expr, Direct):
-        return f"{expr.edge.parent}.{feature_name(expr.base)}"
+        parent = table_fk_name(expr.edge.parent, expr.edge.fk_col)
+        return f"{parent}.{feature_name(expr.base)}"
     if isinstance(expr, PeriodAgg):
         token = (
             f"{_ft_op_token(expr.outer_op)}_{expr.period.upper()}_"
             f"{_ft_op_token(expr.inner_op)}"
         )
+        child = table_fk_name(expr.edge.child, expr.edge.fk_col)
         if expr.inner_op == "count" and isinstance(expr.base, Col):
-            return f"{token}({expr.edge.child})"
-        return f"{token}({expr.edge.child}.{feature_name(expr.base)})"
-    # Count on an identity/index column → COUNT(child), not COUNT(child.col).
+            return f"{token}({child})"
+        return f"{token}({child}.{feature_name(expr.base)})"
+    child = table_fk_name(expr.edge.child, expr.edge.fk_col)
+    # Count on an identity/index column → COUNT(child[fk]), not COUNT(child[fk].col).
     if expr.op == "count" and isinstance(expr.base, Col):
-        return f"{_ft_op_token(expr.op)}({expr.edge.child})"
-    # AggregationFeature naming: PRIM(child.base_name)
-    return f"{_ft_op_token(expr.op)}({expr.edge.child}.{feature_name(expr.base)})"
+        return f"{_ft_op_token(expr.op)}({child})"
+    # AggregationFeature naming: PRIM(child[fk].base_name)
+    return f"{_ft_op_token(expr.op)}({child}.{feature_name(expr.base)})"
 
 
 @dataclass(frozen=True, order=True)

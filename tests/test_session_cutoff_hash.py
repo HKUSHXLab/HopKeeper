@@ -83,8 +83,8 @@ def _sql_texts_for_cutoff(*, include_cutoff_time: bool, use_cutoff: bool):
         max_nest=1,
     )
     # keep one agg feature for readable SQL
-    feats = [f for f in feats if "MAX(orders.qty)" in f.get_name()]
-    assert feats, "expected MAX(orders.qty) feature"
+    feats = [f for f in feats if "MAX(orders[uid].qty)" in f.get_name()]
+    assert feats, "expected MAX(orders[uid].qty) feature"
     engine = DFS2SQLEngine(config)
     tdf = target.copy()
     tdf.insert(0, "__target_index__", range(len(tdf)))
