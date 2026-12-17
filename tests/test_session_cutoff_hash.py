@@ -87,12 +87,12 @@ def _sql_texts_for_cutoff(*, include_cutoff_time: bool, use_cutoff: bool):
     assert feats, "expected MAX(orders[uid].qty) feature"
     engine = RF2SQLEngine(config)
     tdf = target.copy()
-    tdf.insert(0, "__target_index__", range(len(tdf)))
+    tdf.insert(0, "__index__", range(len(tdf)))
     builder, path = engine.open_builder(config)
     try:
         engine.ingest_rdb_tables(builder, rdb, feats)
         engine.ingest_or_replace_target(
-            builder, tdf, "__target_index__", "date" if use_cutoff else None, ["uid"]
+            builder, tdf, "__index__", "date" if use_cutoff else None, ["uid"]
         )
         sqls, _order, _c = engine.plan_feature_sqls(
             builder, feats, "date" if use_cutoff else None, config

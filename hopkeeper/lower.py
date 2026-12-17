@@ -208,7 +208,7 @@ def entityset_from_frames(
         # stub: one row linking to first entity key if present
         ent = frames[bundle.entity_table]
         key_val = ent[entity_pk].iloc[0] if len(ent) else "0"
-        row: dict[str, Any] = {"__target_index__": 0, target_fk: key_val}
+        row: dict[str, Any] = {"__index__": 0, target_fk: key_val}
         # include non-id target columns so Identity features lower cleanly
         for col, kind in sorted(bundle.tables[bundle.target_table].columns.items()):
             if col in row or kind == "id":
@@ -222,8 +222,8 @@ def entityset_from_frames(
         target_frame = pd.DataFrame([row])
     else:
         target_frame = target_frame.copy()
-        if "__target_index__" not in target_frame.columns:
-            target_frame.insert(0, "__target_index__", range(len(target_frame)))
+        if "__index__" not in target_frame.columns:
+            target_frame.insert(0, "__index__", range(len(target_frame)))
 
     if target_fk not in target_frame.columns:
         raise ValueError(f"target_frame missing entity key {target_fk!r}")
@@ -231,7 +231,7 @@ def entityset_from_frames(
     es = es.add_dataframe(
         dataframe_name=bundle.target_table,
         dataframe=target_frame,
-        index="__target_index__",
+        index="__index__",
         logical_types=_logical_types(bundle.target_table, target_frame),
     )
     es = es.add_relationship(

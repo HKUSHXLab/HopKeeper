@@ -83,7 +83,7 @@ def build_period_sql(
     cutoff_col: str,
     parent_pk: str,
 ) -> str:
-    """DuckDB SQL returning ``__target_index__``, ``feat`` for one PeriodAgg."""
+    """DuckDB SQL returning ``__index__``, ``feat`` for one PeriodAgg."""
     period = period_agg.period
     edge = period_agg.edge
     child, fk, tcol = edge.child, edge.fk_col, period_agg.time_col
@@ -141,7 +141,7 @@ def compute_period_features_for_planned(
     planned: Iterable[PlannedFeature],
     *,
     target_table: str = "__target__",
-    target_index_col: str = "__target_index__",
+    target_index_col: str = "__index__",
     cutoff_col: str,
     parent_pk_lookup: dict[str, str],
 ) -> pd.DataFrame:

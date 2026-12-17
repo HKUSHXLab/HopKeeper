@@ -7,6 +7,7 @@ import pandas as pd
 from hopkeeper.ft_types import AggregationFeature, DirectFeature, IdentityFeature
 
 from hopkeeper.directed_plan import plan_directed
+from hopkeeper.expr import Agg, Col, Direct
 from hopkeeper.lower import entityset_from_frames, lower_planned
 from hopkeeper.schema import SchemaBundle, TableSchema
 from tests.test_directed_planner import make_bundle
@@ -37,6 +38,32 @@ def test_every_planned_feature_lowers():
     planned = plan_directed(b, agg_hop=2, max_nest=2)
     es = entityset_from_frames(b, _frames())
     pairs = lower_planned(es, planned)
+    assert len(pairs) == len(planned)
+
+
+def test_count_of_the_label_frame_lowers():
+    """COUNT on the label frame is seeded on ``__index__`` and must lower.
+
+    The label frame has no primary key. The planner and the EntitySet both
+    use ``__index__`` for that row number, so the feature is not skipped.
+    """
+    bundle = make_bundle()
+    planned = plan_directed(
+        bundle, agg_hop=2, max_nest=2, aggregators=("count",)
+    )
+    wanted = [p for p in planned if p.name == "users[uid].COUNT(__target__[uid])"]
+    assert len(wanted) == 1
+    expr = wanted[0].expr
+    assert isinstance(expr, Direct)
+    assert isinstance(expr.base, Agg)
+    assert isinstance(expr.base.base, Col)
+    assert expr.base.base.table == "__target__"
+    assert expr.base.base.column == "__index__"
+
+    es = entityset_from_frames(bundle, _frames())
+    pairs = lower_planned(es, planned)
+    lowered = {p.name: f.get_name() for p, f in pairs}
+    assert lowered[wanted[0].name] == wanted[0].name
     assert len(pairs) == len(planned)
 
 

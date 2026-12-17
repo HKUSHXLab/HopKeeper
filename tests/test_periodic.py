@@ -86,7 +86,7 @@ def test_period_sql_excludes_current_bucket():
     users = pd.DataFrame({"uid": [1], "age": [30.0]})
     target = pd.DataFrame(
         {
-            "__target_index__": [0],
+            "__index__": [0],
             "uid": [1],
             "date": pd.to_datetime(["2020-01-15"]),
         }
@@ -112,7 +112,7 @@ def test_period_sql_excludes_current_bucket():
         period_agg=pagg,
         direct_edges=[direct],
         target_table="__target__",
-        target_index_col="__target_index__",
+        target_index_col="__index__",
         cutoff_col="date",
         parent_pk="uid",
     )
@@ -136,7 +136,7 @@ def test_period_no_leak_future_only():
     users = pd.DataFrame({"uid": [1], "age": [30.0]})
     target = pd.DataFrame(
         {
-            "__target_index__": [0],
+            "__index__": [0],
             "uid": [1],
             "date": pd.to_datetime(["2020-01-15"]),
         }
@@ -160,7 +160,7 @@ def test_period_no_leak_future_only():
         period_agg=pagg,
         direct_edges=[DirEdge("__target__", "users", "uid", "uid")],
         target_table="__target__",
-        target_index_col="__target_index__",
+        target_index_col="__index__",
         cutoff_col="date",
         parent_pk="uid",
     )

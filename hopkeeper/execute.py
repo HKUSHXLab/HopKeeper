@@ -80,7 +80,7 @@ def bundle_from_rdb(
     id_cols = list(target_id_cols or [])
     id_cols.extend(key_mappings.keys())
     # Engine synthetic index must never be planned/aggregated.
-    id_cols.append("__target_index__")
+    id_cols.append("__index__")
     time_cols = _rdb_time_cols(rdb)
     rdb_kinds = _kinds_from_rdb(rdb)
     bundle = schema_bundle_from_frames(
@@ -217,7 +217,7 @@ def compute_agg_hop_matrix(
     # Mirror DFSEngine.compute_features prep for index column
     original_index = target.index
     target = target.copy()
-    target.insert(0, "__target_index__", range(len(target)))
+    target.insert(0, "__index__", range(len(target)))
     target_for_engine = target.copy()
 
     feature_matrix = engine.compute_feature_matrix(
@@ -229,8 +229,8 @@ def compute_agg_hop_matrix(
         config=config,
     )
     # join back like base engine
-    merged = target.set_index("__target_index__").join(
-        feature_matrix.set_index("__target_index__"), how="left"
+    merged = target.set_index("__index__").join(
+        feature_matrix.set_index("__index__"), how="left"
     )
     merged.index = original_index
     return merged, planned

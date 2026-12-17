@@ -144,7 +144,7 @@ class AggHopSession:
             if cutoff_col is not None:
                 self._cutoff_dtype = target_df_for_engine[cutoff_col].dtype
         if not self._features and not self._period_planned:
-            return target_df_with_index.drop(columns="__target_index__")
+            return target_df_with_index.drop(columns="__index__")
         if not just_planned:
             self._ingest_target(target_df_for_engine)
 
@@ -162,18 +162,18 @@ class AggHopSession:
                     columns=self._feature_renames, copy=False
                 )
         else:
-            feature_matrix = target_df_for_engine[["__target_index__"]].copy()
+            feature_matrix = target_df_for_engine[["__index__"]].copy()
 
         feature_matrix = self._attach_period_features(feature_matrix)
 
         if self.feature_columns_ is None:
             self.feature_columns_ = [
-                c for c in feature_matrix.columns if c != "__target_index__"
+                c for c in feature_matrix.columns if c != "__index__"
             ]
             self.n_features_ = len(self.feature_columns_)
         else:
             feature_matrix = feature_matrix[
-                ["__target_index__"] + self.feature_columns_
+                ["__index__"] + self.feature_columns_
             ]
         return self._engine._join_features_to_target(
             target_df_with_index, feature_matrix, target_dataframe.index
@@ -191,7 +191,7 @@ class AggHopSession:
             self._builder.db,
             self._period_planned,
             target_table="__target__",
-            target_index_col="__target_index__",
+            target_index_col="__index__",
             cutoff_col=self._cutoff_time_column,
             parent_pk_lookup=parent_pk,
         )
@@ -205,18 +205,18 @@ class AggHopSession:
                 self._hop_by_name[dst] = p.hops
                 self._hop_by_name.setdefault(src, p.hops)
         period_df = period_df.rename(columns=renames)
-        keep = ["__target_index__"] + [
-            c for c in period_df.columns if c != "__target_index__"
+        keep = ["__index__"] + [
+            c for c in period_df.columns if c != "__index__"
         ]
         period_df = period_df[keep]
-        out = feature_matrix.merge(period_df, on="__target_index__", how="left")
+        out = feature_matrix.merge(period_df, on="__index__", how="left")
         return out
 
     def _ingest_target(self, target_df_for_engine: pd.DataFrame) -> None:
         self._engine.ingest_or_replace_target(
             self._builder,
             target_df_for_engine,
-            "__target_index__",
+            "__index__",
             self._cutoff_time_column,
             list(self._key_mappings),
             replace=True,

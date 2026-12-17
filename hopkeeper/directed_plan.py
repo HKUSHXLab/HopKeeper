@@ -148,7 +148,7 @@ def plan_directed(
         lambda: defaultdict(dict)
     )
 
-    skip_cols = {"__target_index__", "__index__"}
+    skip_cols = {"__index__"}
     for tname in sorted(schema.keys()):
         for col in sorted(schema[tname].keys()):
             kind = schema[tname][col]
@@ -160,7 +160,7 @@ def plan_directed(
     # Relationship COUNT (fastdfs/tpr-oss): one COUNT per FK edge from child index.
     # Seeded at (hops=1, nests=1) on the parent; Direct/Agg DP propagates further.
     # FT Count requires Semantic Tags=['index'] — only the EntitySet index column works
-    # (pkey, synthetic __index__, or __target_index__). Never seed Count on data cols.
+    # (pkey or synthetic __index__). Never seed Count on data cols.
     if "count" in aggregators and max_nest >= 1 and agg_hop >= 1:
         for edge in edges:
             table = bundle.tables.get(edge.child)
