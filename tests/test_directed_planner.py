@@ -185,14 +185,15 @@ def test_repeated_plan_is_identical():
     assert a == sorted(a, key=lambda n: n) or True  # order is (nests,hops,name); just identical
 
 
-def test_count_blocks_copy_back_through_the_same_edge():
-    # With COUNT seeded, Agg(Direct through ``__target__``) is info-redundant
-    # with {F, COUNT(__target__)} and is skipped. COUNT(__target__) itself stays.
+def test_target_frame_is_not_aggregated():
+    # The live label frame is not a child. COUNT and copy-back through it
+    # would change between train, validation, and test.
     b = make_bundle()
     planned = plan_directed(b, agg_hop=4, max_nest=2)
     names = {p.name for p in planned}
     assert names
     assert "users[uid].MAX(orders[uid].qty)" in names
+    assert "users[uid].age" in names
     counted = plan_directed(
         b,
         agg_hop=4,
@@ -201,10 +202,8 @@ def test_count_blocks_copy_back_through_the_same_edge():
     )
     counted_names = {p.name for p in counted}
     assert any(name.endswith("COUNT(orders[uid])") for name in counted_names)
-    assert "users[uid].COUNT(__target__[uid])" in counted_names
-    assert "users[uid].MAX(__target__[uid].users[uid].age)" not in counted_names
-    assert "users[uid].MAX(__target__[uid].users[uid].MAX(orders[uid].qty))" not in counted_names
-    # Without COUNT in aggregators, the info skip does not fire.
+    assert "users[uid].COUNT(__target__[uid])" not in counted_names
+    assert all("__target__" not in name for name in counted_names)
     no_count = {
         p.name
         for p in plan_directed(
@@ -214,7 +213,8 @@ def test_count_blocks_copy_back_through_the_same_edge():
             aggregators=("max", "min", "mean", "std", "mode"),
         )
     }
-    assert "users[uid].MAX(__target__[uid].users[uid].age)" in no_count
+    assert "users[uid].age" in no_count
+    assert "users[uid].MAX(__target__[uid].users[uid].age)" not in no_count
 
 
 def test_history_table_is_not_expanded_further():
@@ -258,7 +258,7 @@ def test_no_copy_back_along_the_same_edge():
     assert "users[uid].MAX(orders[uid].users[uid].MAX(orders[uid].qty))" not in names
     # Different key: orders → products, then orders → users.
     assert "users[uid].MAX(orders[uid].products[pid].price)" in names
-    # Info skip also drops Agg(Direct) through ``__target__`` when COUNT is planned.
+    # The label frame is not aggregated, so nothing is copied back through it.
     assert "users[uid].MAX(__target__[uid].users[uid].age)" not in names
     assert "users[uid].MAX(__target__[uid].users[uid].MAX(orders[uid].qty))" not in names
 

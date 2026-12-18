@@ -161,8 +161,18 @@ def plan_directed(
     # Seeded at (hops=1, nests=1) on the parent; Direct/Agg DP propagates further.
     # FT Count requires Semantic Tags=['index'] — only the EntitySet index column works
     # (pkey or synthetic __index__). Never seed Count on data cols.
+    # Aggregating ``__target__`` reads the rows of the split being featurized.
+    # Training, validation, and test therefore see different counts for the
+    # same entity. The history table carries the fit-set past instead.
+    # Direct from an entity onto the target row stays: that is how the row
+    # receives its features.
+    def aggregates_target(edge: DirEdge) -> bool:
+        return edge.child == bundle.target_table
+
     if "count" in aggregators and max_nest >= 1 and agg_hop >= 1:
         for edge in edges:
+            if aggregates_target(edge):
+                continue
             table = bundle.tables.get(edge.child)
             if table is not None and table.pkey:
                 seed_col, seed_kind = table.pkey, "id"
@@ -221,6 +231,8 @@ def plan_directed(
                 continue
             for child, expr_map in layer.items():
                 for edge in as_child.get(child, []):
+                    if aggregates_target(edge):
+                        continue
                     for _name, base in expr_map.items():
                         # Info-redundancy: Agg(Direct_e(F)) ≈ gate(F, COUNT(e)>0)
                         # (STD → {0, NaN}). Skip when both F and COUNT(e) are

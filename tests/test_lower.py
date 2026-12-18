@@ -41,30 +41,34 @@ def test_every_planned_feature_lowers():
     assert len(pairs) == len(planned)
 
 
-def test_count_of_the_label_frame_lowers():
-    """COUNT on the label frame is seeded on ``__index__`` and must lower.
+def test_label_frame_is_not_aggregated_and_its_count_still_lowers():
+    """The planner does not aggregate ``__target__``.
 
-    The label frame has no primary key. The planner and the EntitySet both
-    use ``__index__`` for that row number, so the feature is not skipped.
+    A hand-built count still lowers. The label frame has no primary key, and
+    the EntitySet indexes it on ``__index__``, the same column the count uses.
     """
+    from hopkeeper.expr import DirEdge, PlannedFeature
+
     bundle = make_bundle()
     planned = plan_directed(
         bundle, agg_hop=2, max_nest=2, aggregators=("count",)
     )
-    wanted = [p for p in planned if p.name == "users[uid].COUNT(__target__[uid])"]
-    assert len(wanted) == 1
-    expr = wanted[0].expr
-    assert isinstance(expr, Direct)
-    assert isinstance(expr.base, Agg)
-    assert isinstance(expr.base.base, Col)
-    assert expr.base.base.table == "__target__"
-    assert expr.base.base.column == "__index__"
+    assert all("__target__" not in p.name for p in planned)
+
+    edge = DirEdge("__target__", "users", "uid", "uid")
+    expr = Direct(
+        edge=edge,
+        base=Agg(op="count", edge=edge, base=Col("__target__", "__index__", "id")),
+    )
+    feature = PlannedFeature.from_expr(expr)
+    assert feature.name == "users[uid].COUNT(__target__[uid])"
+    assert isinstance(feature.expr.base.base, Col)
+    assert feature.expr.base.base.column == "__index__"
 
     es = entityset_from_frames(bundle, _frames())
-    pairs = lower_planned(es, planned)
-    lowered = {p.name: f.get_name() for p, f in pairs}
-    assert lowered[wanted[0].name] == wanted[0].name
-    assert len(pairs) == len(planned)
+    pairs = lower_planned(es, [feature])
+    assert len(pairs) == 1
+    assert pairs[0][1].get_name() == feature.name
 
 
 def test_lowered_features_have_names_and_depth():
